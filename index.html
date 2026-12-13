@@ -109,8 +109,6 @@
 <div id="bar">
   <label>학교 찾기<input id="q" type="search" placeholder="학교 이름" autocomplete="off"></label>
   <label>공법 계열<select id="fMethod"></select></label>
-  <label>학교급<select id="fKind"></select></label>
-  <label>보고서 연도<select id="fYear"></select></label>
   <button id="reset" type="button">처음 보기</button>
 </div>
 
@@ -170,15 +168,13 @@
   }
   var NONE = "보강 없음";
   D.schools.forEach(function (s) {
-    var fam = {}, years = {};
+    var fam = {};
     s.buildings.forEach(function (b) {
-      if (b.year) years[b.year] = 1;
       b.methods.forEach(function (m) {
         if (m.method && m.method.replace(/\s/g, "") !== "보강없음") fam[familyOf(m.method)] = 1;
       });
     });
     s.families = Object.keys(fam);
-    s.years = Object.keys(years).map(Number);
   });
   var guCount = {};
   D.schools.forEach(function (s) { guCount[s.gu] = (guCount[s.gu] || 0) + 1; });
@@ -437,19 +433,15 @@
     sel.appendChild(new Option(first, ""));
     items.forEach(function (it) { sel.appendChild(new Option(it[1], it[0])); });
   }
-  var famSet = {}, yearSet = {}, kindSet = {};
+  var famSet = {};
   D.schools.forEach(function (s) {
     s.families.forEach(function (f) { famSet[f] = 1; });
-    s.years.forEach(function (y) { yearSet[y] = 1; });
-    kindSet[s.kind] = 1;
   });
   var famOrder = FAMILY.map(function (f) { return f[0]; }).concat(["기타"]).filter(function (f) { return famSet[f]; });
   fill($("fMethod"), "전체", famOrder.map(function (f) { return [f, f]; }));
-  fill($("fKind"), "전체", ["초", "중", "고", "기타"].filter(function (k) { return kindSet[k]; }).map(function (k) { return [k, KIND[k].label]; }));
-  fill($("fYear"), "전체", Object.keys(yearSet).sort().reverse().map(function (y) { return [y, y + "년"]; }));
   function passes(s) {
-    var m = $("fMethod").value, k = $("fKind").value, y = $("fYear").value, q = $("q").value.replace(/\s/g, "");
-    return (!m || s.families.indexOf(m) >= 0) && (!k || s.kind === k) && (!y || s.years.indexOf(Number(y)) >= 0) &&
+    var m = $("fMethod").value, q = $("q").value.replace(/\s/g, "");
+    return (!m || s.families.indexOf(m) >= 0) &&
            (!q || s.name.replace(/\s/g, "").indexOf(q) >= 0);
   }
   function visibleSchools() { return D.schools.filter(function (s) { return s._pin.visible; }); }
@@ -464,10 +456,10 @@
     else if (!current) showHome(); else if (current.gu) showGu(current.gu);
     syncPins();
   }
-  ["fMethod", "fKind", "fYear"].forEach(function (id) { $(id).addEventListener("change", refilter); });
+  $("fMethod").addEventListener("change", refilter);
   $("q").addEventListener("input", refilter);
   $("reset").addEventListener("click", function () {
-    $("fMethod").value = ""; $("fKind").value = ""; $("fYear").value = ""; $("q").value = "";
+    $("fMethod").value = ""; $("q").value = "";
     select(null); refilter(); goHome();
   });
 
