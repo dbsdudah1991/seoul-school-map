@@ -195,20 +195,23 @@
   if (D.outline) HOME = { lon: 126.985, lat: narrowAtStart ? 37.355 : 37.38, h: 50000, pitch: -65 };
   // 바탕이 시작 때 제 시점으로 옮겨 가며 goHome 을 덮는다 — 사용자가 지도를 건드리기 전까지 몇 초 동안 다시 맞춘다
   function settleHome() {
-    var left = 12, touched = false;
+    var left = 12, touched = false, moved = false, cv = viewer.scene.canvas;
     function stop() { touched = true; }
-    // 지도뿐 아니라 옆 패널 · 찾기 · 고르기 조작도 「건드림」 이다 (그 조작이 시점을 옮긴다)
-    ["pointerdown", "wheel", "keydown", "input", "change"].forEach(function (ev) {
+    function own() { moved = true; }
+    // 지도를 직접 움직였으면 맞춤을 끝낸다 (사용자가 고른 시점). 옆 패널 · 찾기 · 고르기 조작은 「건드림」 —
+    // 그 조작이 옮긴 시점을 바탕이 다시 끌어갈 수 있어 아래에서 되돌린다
+    ["pointerdown", "wheel"].forEach(function (ev) { cv.addEventListener(ev, own, { once: true }); });
+    ["pointerdown", "keydown", "input", "change"].forEach(function (ev) {
       document.addEventListener(ev, stop, { once: true, capture: true });
     });
     var t = setInterval(function () {
-      if (--left < 0) { clearInterval(t); return; }
+      if (moved || --left < 0) { clearInterval(t); return; }
       var h = viewer.camera.positionCartographic.height;
       if (!touched) { if (Math.abs(h - HOME.h) > HOME.h * 0.02) goHome(0); return; }
       // 건드린 뒤에는 바탕이 제 시점 (처음 높이보다 훨씬 높다) 으로 끌어갔을 때만 고른 곳 · 처음 시점으로 되돌린다
       if (h <= HOME.h * 1.5) return;
       if (current && current.school) fly(current.school.lon, current.school.lat - 0.0085, 900, -38, 0);
-      else if (current && current.gu) flyToGu(current.gu);
+      else if (current && current.gu && guInfo[current.gu]) fly(guInfo[current.gu].cx, guInfo[current.gu].cy - 0.062, 8500, -52, 0);
       else goHome(0);
     }, 500);
   }
@@ -345,6 +348,7 @@
         var p = prims.get(i), url = p && p._url;
         if (typeof url !== "string") continue;
         if (url.indexOf("/poi/") >= 0) { if (p.show) p.show = false; continue; }
+        if (p.ready === false) continue;   // 준비 전에는 기준 행렬이 아직 제 값이 아니다 — 다음 훑기에서 건다
         if (clipOk && url.indexOf("map4") >= 0 && !p._seoulCut && p.clippingPlanesOriginMatrix) {
           try { p.clippingPlanes = seoulPlanes(p.clippingPlanesOriginMatrix); p._seoulCut = true; }
           catch (e) { p._seoulCut = true; console.warn("서울 밖 건물 잘라내기 실패", e); }
